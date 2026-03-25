@@ -1,0 +1,91 @@
+package com.example.kdrplugin;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.HashMap;
+import java.util.UUID;
+
+public class ACEkdr extends JavaPlugin implements Listener {
+
+    private final HashMap<UUID, Integer> kills = new HashMap<>();
+    private final HashMap<UUID, Integer> deaths = new HashMap<>();
+    private final HashMap<UUID, Integer> killstreak = new HashMap<>();
+
+    @Override
+    public void onEnable() {
+        Bukkit.getPluginManager().registerEvents(this, this);
+        getLogger().info("ACEkdr Plugin enabled");
+    }
+
+    @Override
+    public void onDisable() {
+        getLogger().info("ACEkdr Plugin disabled");
+    }
+
+    @EventHandler
+    public void onPlayerDeath(PlayerDeathEvent event) {
+        Player victim = event.getEntity();
+        Player killer = victim.getKiller();
+
+        deaths.put(victim.getUniqueId(), deaths.getOrDefault(victim.getUniqueId(), 0) + 1);
+        killstreak.put(victim.getUniqueId(), 0);
+
+        if (killer != null && killer instanceof Player) {
+            kills.put(killer.getUniqueId(), kills.getOrDefault(killer.getUniqueId(), 0) + 1);
+            int streak = killstreak.getOrDefault(killer.getUniqueId(), 0) + 1;
+            killstreak.put(killer.getUniqueId(), streak);
+
+            killer.sendMessage(ChatColor.GREEN + "You got a kill! Current streak: " + streak);
+
+            if(streak % 5 == 0) {
+                Bukkit.broadcastMessage(ChatColor.GOLD + killer.getName() + " is on a " + streak + " kill streak!");
+            }
+        }
+    }
+
+    public double getKDR(Player player) {
+        int k = kills.getOrDefault(player.getUniqueId(), 0);
+        int d = deaths.getOrDefault(player.getUniqueId(), 0);
+        return d == 0 ? k : (double) k / d;
+    }
+
+    public int getKillstreak(Player player) {
+        return killstreak.getOrDefault(player.getUniqueId(), 0);
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (cmd.getName().equalsIgnoreCase("kdr")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage("Players only.");
+                return true;
+            }
+            Player player = (Player) sender;
+            player.sendMessage(ChatColor.YELLOW + "--- Your Stats ---");
+            player.sendMessage(ChatColor.GREEN + "Kills: " + kills.getOrDefault(player.getUniqueId(), 0));
+            player.sendMessage(ChatColor.RED + "Deaths: " + deaths.getOrDefault(player.getUniqueId(), 0));
+            player.sendMessage(ChatColor.AQUA + "KDR: " + String.format("%.2f", getKDR(player)));
+            player.sendMessage(ChatColor.GOLD + "Kill Streak: " + getKillstreak(player));
+            return true;
+        }
+
+        if (cmd.getName().equalsIgnoreCase("streak")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage("Players only.");
+                return true;
+            }
+            Player player = (Player) sender;
+            player.sendMessage(ChatColor.YELLOW + "Your current kill streak is: " + ChatColor.GOLD + getKillstreak(player));
+            return true;
+        }
+        return false;
+    }
+}
